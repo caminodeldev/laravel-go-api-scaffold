@@ -102,6 +102,21 @@ func relationshipName(column string) string {
 	return exported(base)
 }
 
+// sensitiveJSONField identifies credential material that must never be
+// serialized by default. Matching is exact to avoid hiding unrelated fields.
+func sensitiveJSONField(column string) bool {
+	switch column {
+	case "password", "password_hash", "password_digest", "password_salt",
+		"mfa_secret", "mfa_recovery_codes", "mfa_backup_codes", "totp_secret",
+		"two_factor_secret", "two_factor_recovery_codes", "remember_token",
+		"api_token", "access_token", "refresh_token", "secret_key", "private_key",
+		"client_secret", "recovery_token", "reset_token", "password_reset_token":
+		return true
+	default:
+		return false
+	}
+}
+
 // Generate accepts the JSON emitted by scaffold-inspect. It does not access a database.
 func Generate(data []byte) ([]byte, error) {
 	var t Table
@@ -153,7 +168,11 @@ func Generate(data []byte) ([]byte, error) {
 		if strings.Contains(typ, "time.Time") {
 			usesTime = true
 		}
-		fields = append(fields, fmt.Sprintf("%s %s `json:%q db:%q`", name, typ, c.Name, c.Name))
+		jsonName := c.Name
+		if sensitiveJSONField(c.Name) {
+			jsonName = "-"
+		}
+		fields = append(fields, fmt.Sprintf("%s %s `json:%q db:%q`", name, typ, jsonName, c.Name))
 	}
 	// Only simple foreign keys can be represented by Laravel Go belongs_to.
 	// Composite constraints remain in metadata, never synthesized as an id.
