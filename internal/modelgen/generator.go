@@ -17,10 +17,24 @@ type Column struct {
 	UDTName  string `json:"udt_name"`
 	Nullable bool   `json:"nullable"`
 }
-type Table struct {
+type Reference struct {
 	Schema  string   `json:"schema"`
-	Name    string   `json:"name"`
-	Columns []Column `json:"columns"`
+	Table   string   `json:"table"`
+	Columns []string `json:"columns"`
+}
+
+type Constraint struct {
+	Name       string     `json:"name"`
+	Type       string     `json:"type"`
+	Columns    []string   `json:"columns"`
+	References *Reference `json:"references,omitempty"`
+}
+
+type Table struct {
+	Schema      string       `json:"schema"`
+	Name        string       `json:"name"`
+	Columns     []Column     `json:"columns"`
+	Constraints []Constraint `json:"constraints"`
 }
 
 var identifier = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
@@ -64,6 +78,30 @@ func fieldType(c Column) (string, error) {
 	return typ, nil
 }
 
+// singularName provides conservative English table-name conversion.
+func singularName(table string) string {
+	if strings.HasSuffix(table, "ies") && len(table) > 3 {
+		return table[:len(table)-3] + "y"
+	}
+	if strings.HasSuffix(table, "sses") {
+		return table[:len(table)-2]
+	}
+	if strings.HasSuffix(table, "s") && !strings.HasSuffix(table, "ss") {
+		return table[:len(table)-1]
+	}
+	return table
+}
+
+// relationshipName uses the foreign-key column, avoiding ambiguous generic names.
+func relationshipName(column string) string {
+	base := strings.TrimPrefix(column, "id_")
+	base = strings.TrimSuffix(base, "_id")
+	if base == "" {
+		return ""
+	}
+	return exported(base)
+}
+
 // Generate accepts the JSON emitted by scaffold-inspect. It does not access a database.
 func Generate(data []byte) ([]byte, error) {
 	var t Table
@@ -73,10 +111,27 @@ func Generate(data []byte) ([]byte, error) {
 	if !identifier.MatchString(t.Schema) || !identifier.MatchString(t.Name) || len(t.Columns) == 0 {
 		return nil, fmt.Errorf("invalid table metadata")
 	}
-	modelName := exported(t.Name)
-	if strings.HasSuffix(modelName, "s") && !strings.HasSuffix(modelName, "ss") {
-		modelName = strings.TrimSuffix(modelName, "s")
+	for _, constraint := range t.Constraints {
+		if constraint.Type != "p" {
+			continue
+		}
+		if len(constraint.Columns) == 0 {
+			return nil, fmt.Errorf("empty primary key")
+		}
+		for _, key := range constraint.Columns {
+			found := false
+			for _, col := range t.Columns {
+				if col.Name == key {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("primary key column %q not found", key)
+			}
+		}
 	}
+	modelName := exported(singularName(t.Name))
 	var b bytes.Buffer
 	fmt.Fprintln(&b, "package models")
 	fields := make([]string, 0, len(t.Columns))
@@ -99,6 +154,34 @@ func Generate(data []byte) ([]byte, error) {
 			usesTime = true
 		}
 		fields = append(fields, fmt.Sprintf("%s %s `json:%q db:%q`", name, typ, c.Name, c.Name))
+	}
+	// Only simple foreign keys can be represented by Laravel Go belongs_to.
+	// Composite constraints remain in metadata, never synthesized as an id.
+	columnNames := make(map[string]bool, len(t.Columns))
+	for _, c := range t.Columns {
+		columnNames[c.Name] = true
+	}
+	for _, c := range t.Constraints {
+		if c.Type != "f" || c.References == nil {
+			continue
+		}
+		if len(c.Columns) != 1 || len(c.References.Columns) != 1 {
+			continue
+		}
+		fk, pk := c.Columns[0], c.References.Columns[0]
+		if !columnNames[fk] || !identifier.MatchString(pk) || !identifier.MatchString(c.References.Table) || !identifier.MatchString(c.References.Schema) {
+			return nil, fmt.Errorf("invalid foreign key metadata %q", c.Name)
+		}
+		name := relationshipName(fk)
+		if name == "" {
+			return nil, fmt.Errorf("cannot name relationship for %q", fk)
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("relationship field collision %q", name)
+		}
+		seen[name] = true
+		target := exported(singularName(c.References.Table))
+		fields = append(fields, fmt.Sprintf("%s *%s `json:%q model:%q`", name, target, strings.ToLower(strings.TrimPrefix(fk, "id_"))+",omitempty", "belongs_to,foreign_key="+fk+",owner_key="+pk))
 	}
 	if usesTime {
 		fmt.Fprintln(&b, "import \"time\"")
