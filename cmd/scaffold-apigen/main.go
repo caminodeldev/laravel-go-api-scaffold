@@ -6,12 +6,15 @@ import (
 	"github.com/caminodeldev/laravel-go-api-scaffold/internal/apigen"
 	"io"
 	"os"
+	"strings"
 )
 
 func main() {
 	input := flag.String("input", "-", "inspector JSON path, or - for stdin")
 	module := flag.String("app-module", "", "target application module, e.g. example.com/app")
 	routes := flag.Bool("route-hint", false, "output protected route example instead of Go handlers")
+	mutations := flag.Bool("mutation-service", false, "output opt-in mutation service without routes")
+	writable := flag.String("write-fields", "", "comma-separated explicit allowlist for mutation service")
 	flag.Parse()
 	var raw []byte
 	var err error
@@ -28,11 +31,21 @@ func main() {
 		fmt.Fprintln(os.Stderr, "input too large")
 		os.Exit(1)
 	}
+	if *routes && *mutations {
+		fmt.Fprintln(os.Stderr, "-route-hint and -mutation-service are mutually exclusive")
+		os.Exit(2)
+	}
 	if *routes {
 		var hint string
 		hint, err = apigen.RouteHint(raw)
 		if err == nil {
 			fmt.Print(hint)
+		}
+	} else if *mutations {
+		var code []byte
+		code, err = apigen.GenerateMutationService(raw, strings.Split(*writable, ","))
+		if err == nil {
+			_, err = os.Stdout.Write(code)
 		}
 	} else {
 		var code []byte
