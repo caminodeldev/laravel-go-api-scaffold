@@ -141,9 +141,15 @@ func GenerateWithOptions(data []byte, opts Options) ([]byte, error) {
 	if !identifier.MatchString(t.Schema) || !identifier.MatchString(t.Name) || len(t.Columns) == 0 {
 		return nil, fmt.Errorf("invalid table metadata")
 	}
+	primary := ""
+	primaryCount := 0
 	for _, constraint := range t.Constraints {
 		if constraint.Type != "p" {
 			continue
+		}
+		primaryCount++
+		if len(constraint.Columns) == 1 {
+			primary = constraint.Columns[0]
 		}
 		if len(constraint.Columns) == 0 {
 			return nil, fmt.Errorf("empty primary key")
@@ -161,6 +167,9 @@ func GenerateWithOptions(data []byte, opts Options) ([]byte, error) {
 			}
 		}
 	}
+	if primaryCount > 1 {
+		return nil, fmt.Errorf("multiple primary key constraints")
+	}
 	modelName := exported(singularName(t.Name))
 	if opts.SchemaPrefix {
 		modelName = exported(t.Schema) + modelName
@@ -175,6 +184,13 @@ func GenerateWithOptions(data []byte, opts Options) ([]byte, error) {
 			return nil, fmt.Errorf("invalid column name %q", c.Name)
 		}
 		name := exported(c.Name)
+		if primaryCount == 1 && primary != "" {
+			if c.Name == primary {
+				name = "ID"
+			} else if name == "ID" {
+				name = "IDColumn"
+			}
+		}
 		if seen[name] {
 			return nil, fmt.Errorf("duplicate field %q", name)
 		}
