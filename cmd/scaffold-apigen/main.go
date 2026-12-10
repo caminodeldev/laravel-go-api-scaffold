@@ -14,6 +14,7 @@ func main() {
 	module := flag.String("app-module", "", "target application module, e.g. example.com/app")
 	routes := flag.Bool("route-hint", false, "output protected route example instead of Go handlers")
 	mutations := flag.Bool("mutation-service", false, "output opt-in mutation service without routes")
+	ormStore := flag.Bool("orm-store", false, "output opt-in ORM persistence adapter without routes")
 	writable := flag.String("write-fields", "", "comma-separated explicit allowlist for mutation service")
 	flag.Parse()
 	var raw []byte
@@ -31,7 +32,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "input too large")
 		os.Exit(1)
 	}
-	if *routes && *mutations {
+	if (*routes && *mutations) || (*routes && *ormStore) || (*mutations && *ormStore) {
 		fmt.Fprintln(os.Stderr, "-route-hint and -mutation-service are mutually exclusive")
 		os.Exit(2)
 	}
@@ -40,6 +41,12 @@ func main() {
 		hint, err = apigen.RouteHint(raw)
 		if err == nil {
 			fmt.Print(hint)
+		}
+	} else if *ormStore {
+		var code []byte
+		code, err = apigen.GenerateORMStore(raw, strings.Split(*writable, ","), *module)
+		if err == nil {
+			_, err = os.Stdout.Write(code)
 		}
 	} else if *mutations {
 		var code []byte
