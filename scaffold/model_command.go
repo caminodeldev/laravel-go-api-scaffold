@@ -2,10 +2,13 @@ package scaffold
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -90,7 +93,7 @@ func (m *ModelCommand) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
-	if err := createModelFile(path, generated); err != nil {
+	if err := createModelFileUnderRoot(m.output, name+".go", generated); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("model already exists: %s", path)
 		}
@@ -141,16 +144,148 @@ func modelDestination(output, tableName string) (string, error) {
 	return filepath.Join(target, tableName+".go"), nil
 }
 
-func createModelFile(path string, data []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+// writeModelBytes rejects short writes even if a writer returns no error.
+func writeModelBytes(w io.Writer, data []byte) error {
+	n, err := w.Write(data)
 	if err != nil {
 		return err
 	}
-	_, writeErr := f.Write(data)
+	if n != len(data) {
+		return io.ErrShortWrite
+	}
+	return nil
+}
+
+// createModelFile preserves the original internal helper for isolated tests.
+// Production writes use createModelFileUnderRoot to anchor the destination to cwd.
+func createModelFile(path string, data []byte) error {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return createModelFileInRoot(root, filepath.Base(path), data)
+}
+
+// createModelFileUnderRoot prevents an output-directory swap from redirecting
+// writes outside the original working directory, even after modelDestination.
+func createModelFileUnderRoot(output, filename string, data []byte) error {
+	cwdRoot, err := os.OpenRoot(".")
+	if err != nil {
+		return err
+	}
+	defer cwdRoot.Close()
+	outputRoot, err := cwdRoot.OpenRoot(output)
+	if err != nil {
+		return fmt.Errorf("open --output securely: %w", err)
+	}
+	defer outputRoot.Close()
+	return createModelFileInRoot(outputRoot, filename, data)
+}
+
+// removeStageIfSame only deletes a staging name when it still identifies our
+// original file. This is a best-effort identity guard, not an atomic unlink.
+func removeStageIfSame(root *os.Root, name string, created os.FileInfo) error {
+	current, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(created, current) {
+		return fmt.Errorf("staging file identity changed; refusing cleanup: %s", name)
+	}
+	return root.Remove(name)
+}
+
+// effectiveModelMode uses an empty, uniquely named probe created with 0644
+// to let the OS apply the process umask, without changing process-global umask.
+// The probe never contains model data.
+func effectiveModelMode(root *os.Root) (fs.FileMode, error) {
+	for attempt := 0; attempt < 3; attempt++ {
+		entropy := make([]byte, 16)
+		if _, err := rand.Read(entropy); err != nil {
+			return 0, err
+		}
+		name := ".scaffold-mode-" + hex.EncodeToString(entropy) + ".tmp"
+		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		info, statErr := f.Stat()
+		closeErr := f.Close()
+		if statErr != nil {
+			return 0, errors.Join(statErr, closeErr)
+		}
+		cleanErr := removeStageIfSame(root, name, info)
+		if err := errors.Join(closeErr, cleanErr); err != nil {
+			return 0, err
+		}
+		return info.Mode().Perm(), nil
+	}
+	return 0, fmt.Errorf("could not allocate unique mode probe")
+}
+
+// createModelFileInRoot writes to an unpredictable staging file first, and
+// publishes via Root.Link: an existing destination is never overwritten.
+// A staging cleanup race remains possible for a hostile writer with access to
+// the same directory; the unpredictable name and identity guard mitigate it.
+func createModelFileInRoot(root *os.Root, name string, data []byte) error {
+	var f *os.File
+	var stage string
+	for attempt := 0; attempt < 3; attempt++ {
+		entropy := make([]byte, 16)
+		if _, err := rand.Read(entropy); err != nil {
+			return fmt.Errorf("staging randomness: %w", err)
+		}
+		stage = ".scaffold-" + hex.EncodeToString(entropy) + ".tmp"
+		var err error
+		f, err = root.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("create staging file: %w", err)
+		}
+		break
+	}
+	if f == nil {
+		return fmt.Errorf("could not allocate unique staging file")
+	}
+	created, statErr := f.Stat()
+	if statErr != nil {
+		_ = f.Close()
+		return fmt.Errorf("stat staging file; cleanup omitted to avoid unsafe deletion: %w", statErr)
+	}
+	writeErr := writeModelBytes(f, data)
+	// Preserve os.OpenFile(0644) semantics, including the process umask.
+	var chmodErr error
+	if writeErr == nil {
+		var mode fs.FileMode
+		mode, chmodErr = effectiveModelMode(root)
+		if chmodErr == nil {
+			chmodErr = f.Chmod(mode)
+		}
+	}
 	closeErr := f.Close()
-	if writeErr != nil || closeErr != nil {
-		_ = os.Remove(path)
-		return errors.Join(writeErr, closeErr)
+	if err := errors.Join(writeErr, chmodErr, closeErr); err != nil {
+		if cleanErr := removeStageIfSame(root, stage, created); cleanErr != nil {
+			return errors.Join(err, fmt.Errorf("staging cleanup: %w", cleanErr))
+		}
+		return err
+	}
+	if err := root.Link(stage, name); err != nil {
+		if cleanErr := removeStageIfSame(root, stage, created); cleanErr != nil {
+			return errors.Join(err, fmt.Errorf("staging cleanup: %w", cleanErr))
+		}
+		return err
+	}
+	if err := removeStageIfSame(root, stage, created); err != nil {
+		return fmt.Errorf("model published but staging cleanup failed: %w", err)
 	}
 	return nil
 }
