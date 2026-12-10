@@ -11,6 +11,7 @@ import (
 
 func main() {
 	input := flag.String("input", "-", "inspector JSON path, or - for stdin")
+	schemaPrefix := flag.Bool("schema-prefix", false, "prefix generated model and relation names with schema")
 	flag.Parse()
 	var data []byte
 	var err error
@@ -23,7 +24,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "read:", err)
 		os.Exit(1)
 	}
-	out, err := modelgen.Generate(data)
+	out, err := modelgen.GenerateWithOptions(data, modelgen.Options{SchemaPrefix: *schemaPrefix})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "generate:", err)
 		os.Exit(1)

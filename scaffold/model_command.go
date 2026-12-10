@@ -22,8 +22,9 @@ import (
 // ModelCommand generates a Laravel Go model using read-only PostgreSQL introspection.
 // Register &scaffold.ModelCommand{} in the host application's []laravel.Command.
 type ModelCommand struct {
-	dryRun bool
-	output string
+	dryRun       bool
+	schemaPrefix bool
+	output       string
 }
 
 func (*ModelCommand) Name() string { return "scaffold:model" }
@@ -36,6 +37,7 @@ func (*ModelCommand) Arguments() []laravel.Argument {
 func (m *ModelCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.dryRun, "dry-run", false, "Print generated Go code without writing a file")
 	flags.StringVar(&m.output, "output", "models", "Existing relative destination directory")
+	flags.BoolVar(&m.schemaPrefix, "schema-prefix", false, "Prefix model and relation names with PostgreSQL schema")
 }
 func (m *ModelCommand) Run(ctx context.Context, c *console.Console) error {
 	if len(c.Args) != 1 {
@@ -76,7 +78,7 @@ func (m *ModelCommand) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
-	generated, err := modelgen.Generate(payload)
+	generated, err := modelgen.GenerateWithOptions(payload, modelgen.Options{SchemaPrefix: m.schemaPrefix})
 	if err != nil {
 		return err
 	}

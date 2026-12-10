@@ -80,6 +80,12 @@ func fieldType(c Column) (string, error) {
 
 // singularName provides conservative English table-name conversion.
 func singularName(table string) string {
+	switch table {
+	case "people":
+		return "person"
+	case "status":
+		return "status"
+	}
 	if strings.HasSuffix(table, "ies") && len(table) > 3 {
 		return table[:len(table)-3] + "y"
 	}
@@ -118,7 +124,16 @@ func sensitiveJSONField(column string) bool {
 }
 
 // Generate accepts the JSON emitted by scaffold-inspect. It does not access a database.
+// Options controls explicit naming behavior.
+type Options struct{ SchemaPrefix bool }
+
+// Generate retains existing naming defaults.
 func Generate(data []byte) ([]byte, error) {
+	return GenerateWithOptions(data, Options{})
+}
+
+// GenerateWithOptions supports schema-prefixed model and relation names.
+func GenerateWithOptions(data []byte, opts Options) ([]byte, error) {
 	var t Table
 	if err := json.Unmarshal(data, &t); err != nil {
 		return nil, fmt.Errorf("decode inspector JSON: %w", err)
@@ -147,6 +162,9 @@ func Generate(data []byte) ([]byte, error) {
 		}
 	}
 	modelName := exported(singularName(t.Name))
+	if opts.SchemaPrefix {
+		modelName = exported(t.Schema) + modelName
+	}
 	var b bytes.Buffer
 	fmt.Fprintln(&b, "package models")
 	fields := make([]string, 0, len(t.Columns))
@@ -200,6 +218,9 @@ func Generate(data []byte) ([]byte, error) {
 		}
 		seen[name] = true
 		target := exported(singularName(c.References.Table))
+		if opts.SchemaPrefix {
+			target = exported(c.References.Schema) + target
+		}
 		fields = append(fields, fmt.Sprintf("%s *%s `json:%q model:%q`", name, target, strings.ToLower(strings.TrimPrefix(fk, "id_"))+",omitempty", "belongs_to,foreign_key="+fk+",owner_key="+pk))
 	}
 	if usesTime {
