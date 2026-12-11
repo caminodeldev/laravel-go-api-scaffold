@@ -98,7 +98,7 @@ func Generate(source []byte, o Options) ([]byte, error) {
 		if !ok {
 			return nil, fmt.Errorf("field %q unavailable, relational or unsupported", name)
 		}
-		if strings.EqualFold(f.JSON, "password") || strings.Contains(strings.ToLower(f.JSON), "secret") || strings.Contains(strings.ToLower(f.JSON), "token") || strings.Contains(strings.ToLower(f.JSON), "hash") {
+		if isSensitive(f.JSON) || isSensitive(f.Name) {
 			return nil, fmt.Errorf("sensitive field %q forbidden", name)
 		}
 		selected = append(selected, f)
@@ -148,6 +148,10 @@ func isManaged(f field) bool {
 	case "id", "created_at", "updated_at", "deleted_at":
 		return true
 	}
+	switch strings.ToLower(f.Name) {
+	case "id", "createdat", "updatedat", "deletedat":
+		return true
+	}
 	return false
 }
 func safeType(s string) bool {
@@ -156,4 +160,9 @@ func safeType(s string) bool {
 		return true
 	}
 	return false
+}
+
+func isSensitive(name string) bool {
+	normalized := strings.ToLower(name)
+	return normalized == "password" || strings.Contains(normalized, "password") || strings.Contains(normalized, "secret") || strings.Contains(normalized, "token") || strings.Contains(normalized, "hash") || strings.Contains(normalized, "apikey") || strings.Contains(normalized, "api_key")
 }
