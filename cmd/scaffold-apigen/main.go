@@ -16,6 +16,7 @@ func main() {
 	mutations := flag.Bool("mutation-service", false, "output opt-in mutation service without routes")
 	ormStore := flag.Bool("orm-store", false, "output opt-in ORM persistence adapter without routes")
 	validatedBridge := flag.Bool("validated-bridge", false, "generate DTO-validated bridge to authorized mutation service")
+	httpMutations := flag.Bool("http-mutations", false, "generate transport-neutral authenticated HTTP mutation controller")
 	resourceHandlers := flag.Bool("resource-handlers", false, "output GET handlers with explicit Resource projection")
 	resourceFields := flag.String("resource-fields", "", "comma-separated explicit output allowlist")
 	writable := flag.String("write-fields", "", "comma-separated explicit allowlist for mutation service")
@@ -35,7 +36,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "input too large")
 		os.Exit(1)
 	}
-	if (*routes && *mutations) || (*routes && *ormStore) || (*mutations && *ormStore) || (*resourceHandlers && (*routes || *mutations || *ormStore || *validatedBridge)) || (*validatedBridge && (*routes || *mutations || *ormStore)) {
+	if (*httpMutations && (*routes || *mutations || *ormStore || *validatedBridge || *resourceHandlers)) || (*routes && *mutations) || (*routes && *ormStore) || (*mutations && *ormStore) || (*resourceHandlers && (*routes || *mutations || *ormStore || *validatedBridge)) || (*validatedBridge && (*routes || *mutations || *ormStore)) {
 		fmt.Fprintln(os.Stderr, "-route-hint and -mutation-service are mutually exclusive")
 		os.Exit(2)
 	}
@@ -48,6 +49,12 @@ func main() {
 	} else if *resourceHandlers {
 		var code []byte
 		code, err = apigen.GenerateResourceHandlers(raw, apigen.Options{AppModule: *module}, strings.Split(*resourceFields, ","))
+		if err == nil {
+			_, err = os.Stdout.Write(code)
+		}
+	} else if *httpMutations {
+		var code []byte
+		code, err = apigen.GenerateHTTPMutationController(raw, *module, strings.Split(*writable, ","))
 		if err == nil {
 			_, err = os.Stdout.Write(code)
 		}
