@@ -10,7 +10,7 @@ import (
 // GenerateResourceHandlers emits opt-in GET handlers which only serialize
 // explicitly allowlisted Resource fields, never the ORM model directly.
 // The destination must provide models.<Name> and resources.<Name>Resource.
-func GenerateResourceHandlers(data []byte, opts Options, fields []string) ([]byte, error) {
+func GenerateResourceHandlers(data []byte, opts Options, fields []string, filterFields ...string) ([]byte, error) {
 	t, _, err := parse(data)
 	if err != nil {
 		return nil, err
@@ -34,6 +34,15 @@ func GenerateResourceHandlers(data []byte, opts Options, fields []string) ([]byt
 		seen[f] = true
 		name := exported(f)
 		fmt.Fprintf(&projection, "%s: row.%s,\n", name, name)
+	}
+	filterSeen := map[string]bool{}
+	var filterCases bytes.Buffer
+	for _, f := range filterFields {
+		if !identifier.MatchString(f) || !available[f] || filterSeen[f] || forbiddenResourceColumn(f) {
+			return nil, fmt.Errorf("invalid, duplicate or sensitive filter field %q", f)
+		}
+		filterSeen[f] = true
+		fmt.Fprintf(&filterCases, "case %q:\n if len(values)!=1 || values[0]==\"\" {return web.JSON(map[string]string{\"message\":\"invalid filter\"}).WithStatus(400)}\n query=query.Where(%q,\"=\",values[0])\n", "filter["+f+"]", f)
 	}
 	name := exported(singular(t.Name))
 	param := singular(t.Name)
@@ -74,7 +83,17 @@ func parse%sPage(r *web.Request) (int,int,bool) {
 func Index%s(r *web.Request) *web.Response {
   page,perPage,ok:=parse%sPage(r)
   if !ok{return web.JSON(map[string]string{"message":"invalid pagination"}).WithStatus(400)}
-  rows, err := model.Query[models.%s]().ForPage(page,perPage).Get(r)
+  query:=model.Query[models.%s]()
+  for key,values:=range r.URL.Query() {
+    switch key {
+    case "page","per_page":
+      continue
+%s
+    default:
+      return web.JSON(map[string]string{"message":"invalid filter"}).WithStatus(400)
+    }
+  }
+  rows, err := query.ForPage(page,perPage).Get(r)
  if err!=nil{return web.Fail(err)}
  result:=make([]resources.%sResource,0,len(rows))
  for _,row:=range rows {result=append(result,project%s(row))}
@@ -85,7 +104,7 @@ func Show%s(r *web.Request) *web.Response {
  if err!=nil{return web.Fail(err)}
  return web.JSON(project%s(row))
 }
-`, opts.AppModule+"/models", opts.AppModule+"/resources", name, name, name, name, projection.String(), name, name, name, name, name, name, name, name, name, param, name)
+`, opts.AppModule+"/models", opts.AppModule+"/resources", name, name, name, name, projection.String(), name, name, name, name, name, filterCases.String(), name, name, name, name, param, name)
 	out, err := format.Source(b.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("format resource handlers: %w", err)
