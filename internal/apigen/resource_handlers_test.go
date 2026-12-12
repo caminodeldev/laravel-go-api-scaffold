@@ -18,7 +18,7 @@ func TestResourceHandlersProjection(t *testing.T) {
 	if _, err = parser.ParseFile(token.NewFileSet(), "handlers.go", src, parser.AllErrors); err != nil {
 		t.Fatal(err)
 	}
-	for _, v := range []string{"projectRegion", "resources.RegionResource", "row.ID", "row.Name", "ForPage(1, 50)", "func IndexRegion", "func ShowRegion"} {
+	for _, v := range []string{"projectRegion", "resources.RegionResource", "row.ID", "row.Name", "ForPage(page, perPage)", "func IndexRegion", "func ShowRegion"} {
 		if !bytes.Contains(src, []byte(v)) {
 			t.Fatalf("missing %q in %s", v, src)
 		}

@@ -47,14 +47,34 @@ import (
  %q
  "go.laravel.com/model"
  "go.laravel.com/web"
+ "strconv"
 )
 func project%s(row models.%s) resources.%sResource {
  return resources.%sResource{
 %s
  }
 }
+// parse%sPage strictly validates query pagination before ORM access.
+func parse%sPage(r *web.Request) (int,int,bool) {
+  q:=r.URL.Query()
+  page,perPage:=1,25
+  if values,ok:=q["page"];ok {
+    if len(values)!=1{return 0,0,false}
+    n,err:=strconv.Atoi(values[0]);if err!=nil || n<1 || n>1000000{return 0,0,false}
+    page=n
+  }
+  if values,ok:=q["per_page"];ok {
+    if len(values)!=1{return 0,0,false}
+    n,err:=strconv.Atoi(values[0]);if err!=nil || n<1 || n>100{return 0,0,false}
+    perPage=n
+  }
+  return page,perPage,true
+}
+
 func Index%s(r *web.Request) *web.Response {
- rows, err := model.Query[models.%s]().ForPage(1,50).Get(r)
+  page,perPage,ok:=parse%sPage(r)
+  if !ok{return web.JSON(map[string]string{"message":"invalid pagination"}).WithStatus(400)}
+  rows, err := model.Query[models.%s]().ForPage(page,perPage).Get(r)
  if err!=nil{return web.Fail(err)}
  result:=make([]resources.%sResource,0,len(rows))
  for _,row:=range rows {result=append(result,project%s(row))}
@@ -65,7 +85,7 @@ func Show%s(r *web.Request) *web.Response {
  if err!=nil{return web.Fail(err)}
  return web.JSON(project%s(row))
 }
-`, opts.AppModule+"/models", opts.AppModule+"/resources", name, name, name, name, projection.String(), name, name, name, name, name, name, param, name)
+`, opts.AppModule+"/models", opts.AppModule+"/resources", name, name, name, name, projection.String(), name, name, name, name, name, name, name, name, name, param, name)
 	out, err := format.Source(b.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("format resource handlers: %w", err)
