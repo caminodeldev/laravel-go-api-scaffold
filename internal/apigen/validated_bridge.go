@@ -34,17 +34,21 @@ import (
  "context"
  "encoding/json"
  "fmt"
+ "errors"
  %q
 )
+var ErrMalformedDTO = errors.New("malformed mutation DTO")
+var ErrInvalidDTO = errors.New("invalid mutation DTO")
+
 func validated%sValues(payload []byte, create bool) (map[string]json.RawMessage,error) {
  var in resources.%sInput
- if err:=json.Unmarshal(payload,&in);err!=nil{return nil,fmt.Errorf("invalid DTO: %%w",err)}
+ if err:=json.Unmarshal(payload,&in);err!=nil{return nil,fmt.Errorf("%%w: %%v", ErrMalformedDTO, err)}
  var errs []resources.%sValidationError
  if create {errs=in.ValidateCreate()} else {errs=in.ValidatePatch()}
- if len(errs)!=0{return nil,fmt.Errorf("invalid DTO: %%v",errs)}
+ if len(errs)!=0{return nil,fmt.Errorf("%%w: %%v", ErrInvalidDTO, errs)}
  values:=make(map[string]json.RawMessage)
  %s
- if len(values)==0{return nil,fmt.Errorf("empty mutation payload")}
+ if len(values)==0{return nil,fmt.Errorf("%%w: empty mutation payload", ErrInvalidDTO)}
  return values,nil
 }
 // Create%sValidated validates the DTO, then delegates to the authorized service.

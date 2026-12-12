@@ -73,10 +73,12 @@ func (c %sMutationController) Patch(req %sMutationRequest) %sMutationResult {
 // explicitly. Never infer 4xx status from arbitrary error text.
 func %sMutationError(err error) %sMutationResult {
  if errors.Is(err,mutations.ErrUnauthorized){return %sMutationResult{Status:403,Error:"forbidden"}}
+  if errors.Is(err,mutations.ErrMalformedDTO){return %sMutationResult{Status:400,Error:"malformed JSON"}}
+  if errors.Is(err,mutations.ErrInvalidDTO){return %sMutationResult{Status:422,Error:"validation failed"}}
  _=fmt.Sprintf("%%T",err)
  return %sMutationResult{Status:500,Error:"operation failed"}
 }
-`, appModule+"/mutations", name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name)
+`, appModule+"/mutations", name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name, name)
 	out, err := format.Source(b.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("format HTTP controller: %w", err)
