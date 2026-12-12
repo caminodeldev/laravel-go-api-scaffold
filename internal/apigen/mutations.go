@@ -34,6 +34,14 @@ func GenerateMutationService(data []byte, writeFields []string) ([]byte, error) 
 	}
 	name := exported(singular(t.Name))
 	var allowed bytes.Buffer
+	var nullable bytes.Buffer
+	for _, col := range writeFields {
+		for _, c := range t.Columns {
+			if c.Name == col && c.Nullable {
+				fmt.Fprintf(&nullable, "%q: {},\n", col)
+			}
+		}
+	}
 	for _, col := range writeFields {
 		fmt.Fprintf(&allowed, "%q: {},\n", col)
 	}
@@ -67,6 +75,10 @@ type %sStore interface {
 var %sWritable = map[string]struct{}{
 %s}
 
+// Nullable columns are selected only from the explicit write allowlist.
+var %sNullable = map[string]struct{}{
+%s}
+
 func validate%sPayload(payload []byte) (map[string]json.RawMessage, error) {
  if len(payload) == 0 { return nil, errors.New("empty JSON payload") }
  var values map[string]json.RawMessage
@@ -74,7 +86,8 @@ func validate%sPayload(payload []byte) (map[string]json.RawMessage, error) {
  if len(values) == 0 { return nil, errors.New("empty object") }
  for key, raw := range values {
   if _, ok := %sWritable[key]; !ok { return nil, fmt.Errorf("write to forbidden column %%q", key) }
-  if len(raw) == 0 || string(raw) == "null" { return nil, fmt.Errorf("null/empty field %%q not permitted without domain validation", key) }
+  if len(raw) == 0 { return nil, fmt.Errorf("empty field %%q", key) }
+  if string(raw) == "null" { if _, ok := %sNullable[key]; !ok { return nil, fmt.Errorf("null not allowed for %%q", key) } }
  }
  return values, nil
 }
@@ -101,7 +114,7 @@ func Delete%s(ctx context.Context, authorizer %sAuthorizer, store %sStore, key s
  if err := authorizer.Authorize(ctx, "delete", %q, key); err != nil { return err }
  return store.Delete(ctx, key)
 }
-`, name, name, name, name, name, allowed.String(), name, name, name, name, name, name, t.Schema+"."+t.Name, name, name, name, name, name, t.Schema+"."+t.Name, name, name, name, name, name, t.Schema+"."+t.Name)
+`, name, name, name, name, name, allowed.String(), name, nullable.String(), name, name, name, name, name, name, name, t.Schema+"."+t.Name, name, name, name, name, name, t.Schema+"."+t.Name, name, name, name, name, name, t.Schema+"."+t.Name)
 	out, err := format.Source(b.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("format generated mutation service: %w", err)

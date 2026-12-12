@@ -23,7 +23,13 @@ func GenerateORMStore(data []byte, writeFields []string, appModule string) ([]by
 	}
 	name := exported(singular(t.Name))
 	var allow bytes.Buffer
+	var nullable bytes.Buffer
 	for _, col := range writeFields {
+		for _, c := range t.Columns {
+			if c.Name == col && c.Nullable {
+				fmt.Fprintf(&nullable, "%q: {},\n", col)
+			}
+		}
 		fmt.Fprintf(&allow, "%q: {},\n", col)
 	}
 	// A generated Store is only a persistence adapter: the existing generated
@@ -62,6 +68,10 @@ var {{NAME}}ORMAllowed = map[string]struct{}{
 {{ALLOW}}
 }
 
+var {{NAME}}ORMNullable = map[string]struct{}{
+{{NULLABLE}}
+}
+
 // {{NAME}}Assign maps approved DB columns to exported model fields via db tags.
 // It rejects unknown columns and never modifies the ORM identity.
 func {{NAME}}Assign(dst *models.{{NAME}}, values map[string]json.RawMessage) (db.Values, error) {
@@ -71,13 +81,23 @@ func {{NAME}}Assign(dst *models.{{NAME}}, values map[string]json.RawMessage) (db
  out := db.Values{}
  for col, raw := range values {
   if _, ok := {{NAME}}ORMAllowed[col]; !ok { return nil, fmt.Errorf("forbidden column %q", col) }
-  if len(raw) == 0 || string(raw) == "null" { return nil, fmt.Errorf("invalid null value for %q", col) }
+  if len(raw) == 0 { return nil, fmt.Errorf("empty value for %q", col) }
+   if string(raw) == "null" { if _, ok := {{NAME}}ORMNullable[col]; !ok { return nil, fmt.Errorf("null forbidden for %q", col) } }
   found := false
   for i := 0; i < t.NumField(); i++ {
    field := t.Field(i)
    if field.PkgPath != "" || field.Name == "ID" || field.Tag.Get("model") != "" { continue }
    mapped := strings.Split(field.Tag.Get("db"), ",")[0]
    if mapped != col { continue }
+   if string(raw) == "null" {
+     // Nullable ORM fields must be pointers/interfaces to represent SQL NULL on Create.
+     // Fail closed for non-pointer models instead of silently persisting a zero value.
+     if field.Type.Kind() != reflect.Ptr && field.Type.Kind() != reflect.Interface { return nil, fmt.Errorf("nullable column %q requires pointer/interface ORM field", col) }
+     v.Field(i).Set(reflect.Zero(field.Type))
+     out[col] = nil
+     found = true
+     break
+   }
    dest := reflect.New(field.Type)
    if err := json.Unmarshal(raw, dest.Interface()); err != nil { return nil, fmt.Errorf("column %q: %w", col, err) }
    v.Field(i).Set(dest.Elem())
@@ -93,8 +113,8 @@ func {{NAME}}Assign(dst *models.{{NAME}}, values map[string]json.RawMessage) (db
 func (s {{NAME}}ORMStore) Create(ctx context.Context, values map[string]json.RawMessage) error {
  if !s.AllowCreate || s.Validate == nil { return Err{{NAME}}PolicyRequired }
  var row models.{{NAME}}
- if _, err := {{NAME}}Assign(&row, values); err != nil { return err }
  if err := s.Validate(ctx, "create", values); err != nil { return err }
+ if _, err := {{NAME}}Assign(&row, values); err != nil { return err }
  return model.Create(ctx, &row)
 }
 
@@ -103,9 +123,9 @@ func (s {{NAME}}ORMStore) Update(ctx context.Context, key string, values map[str
  row, err := model.Find[models.{{NAME}}](ctx, key)
  if err != nil { return err }
  var input models.{{NAME}}
+ if err = s.Validate(ctx, "update", values); err != nil { return err }
  changes, err := {{NAME}}Assign(&input, values)
  if err != nil { return err }
- if err = s.Validate(ctx, "update", values); err != nil { return err }
  return model.Update(ctx, &row, changes)
 }
 
@@ -117,7 +137,7 @@ func (s {{NAME}}ORMStore) Delete(ctx context.Context, key string) error {
  return model.Delete(ctx, &row)
 }
 `
-	code := strings.NewReplacer("{{MODULE}}", appModule, "{{NAME}}", name, "{{ALLOW}}", allow.String()).Replace(template)
+	code := strings.NewReplacer("{{MODULE}}", appModule, "{{NAME}}", name, "{{ALLOW}}", allow.String(), "{{NULLABLE}}", nullable.String()).Replace(template)
 	out, err := format.Source([]byte(code))
 	if err != nil {
 		return nil, fmt.Errorf("format ORM store: %w", err)
