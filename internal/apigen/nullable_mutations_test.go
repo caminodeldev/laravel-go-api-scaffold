@@ -34,7 +34,7 @@ func TestNullableORMStore(t *testing.T) {
 	if _, err = parser.ParseFile(token.NewFileSet(), "store.go", src, parser.AllErrors); err != nil {
 		t.Fatal(err)
 	}
-	for _, x := range []string{`RegionORMNullable`, `"nickname": {}`, `out[col] = nil`, `reflect.Ptr`, `s.Validate(ctx, "create", values)`, `s.Validate(ctx, "update", values)`} {
+	for _, x := range []string{`RegionORMNullable`, `"nickname": {}`, `out[col] = nil`, `reflect.Ptr`, `s.Validate(ctx, "create", values)`, `s.Validate(txCtx, "update", values)`} {
 		if !bytes.Contains(src, []byte(x)) {
 			t.Fatalf("missing %q", x)
 		}

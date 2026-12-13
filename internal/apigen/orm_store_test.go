@@ -31,7 +31,7 @@ func TestORMStoreSafeDefaultsAndSyntax(t *testing.T) {
 		t.Fatal(err)
 	}
 	code := string(out)
-	for _, text := range []string{"func (s RegionORMStore) Create", "model.Create(ctx, &row)", "model.Find[models.Region]", "model.Update(ctx, &row, changes)", "model.Delete(ctx, &row)", "!s.AllowCreate", "!s.AllowUpdate", "!s.AllowDelete", "s.Validate == nil", `"name": {}`} {
+	for _, text := range []string{"func (s RegionORMStore) Create", "model.Create(ctx, &row)", "db.Transaction(ctx, func(txCtx context.Context) error", "model.Find[models.Region](txCtx, key)", "model.Update(txCtx, &row, changes)", "model.Delete(txCtx, &row)", "!s.AllowCreate", "!s.AllowUpdate", "!s.AllowDelete", "s.Validate == nil", `"name": {}`} {
 		if !strings.Contains(code, text) {
 			t.Fatalf("missing %q", text)
 		}

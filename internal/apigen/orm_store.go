@@ -120,21 +120,25 @@ func (s {{NAME}}ORMStore) Create(ctx context.Context, values map[string]json.Raw
 
 func (s {{NAME}}ORMStore) Update(ctx context.Context, key string, values map[string]json.RawMessage) error {
  if !s.AllowUpdate || s.Validate == nil || key == "" { return Err{{NAME}}PolicyRequired }
- row, err := model.Find[models.{{NAME}}](ctx, key)
- if err != nil { return err }
- var input models.{{NAME}}
- if err = s.Validate(ctx, "update", values); err != nil { return err }
- changes, err := {{NAME}}Assign(&input, values)
- if err != nil { return err }
- return model.Update(ctx, &row, changes)
+ return db.Transaction(ctx, func(txCtx context.Context) error {
+  row, err := model.Find[models.{{NAME}}](txCtx, key)
+  if err != nil { return err }
+  var input models.{{NAME}}
+  if err = s.Validate(txCtx, "update", values); err != nil { return err }
+  changes, err := {{NAME}}Assign(&input, values)
+  if err != nil { return err }
+  return model.Update(txCtx, &row, changes)
+ })
 }
 
 func (s {{NAME}}ORMStore) Delete(ctx context.Context, key string) error {
  if !s.AllowDelete || s.Validate == nil || key == "" { return Err{{NAME}}PolicyRequired }
- if err := s.Validate(ctx, "delete", nil); err != nil { return err }
- row, err := model.Find[models.{{NAME}}](ctx, key)
- if err != nil { return err }
- return model.Delete(ctx, &row)
+ return db.Transaction(ctx, func(txCtx context.Context) error {
+  if err := s.Validate(txCtx, "delete", nil); err != nil { return err }
+  row, err := model.Find[models.{{NAME}}](txCtx, key)
+  if err != nil { return err }
+  return model.Delete(txCtx, &row)
+ })
 }
 `
 	code := strings.NewReplacer("{{MODULE}}", appModule, "{{NAME}}", name, "{{ALLOW}}", allow.String(), "{{NULLABLE}}", nullable.String()).Replace(template)
