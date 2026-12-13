@@ -20,11 +20,12 @@ func main() {
 	laravelHTTPAdapter := flag.Bool("laravel-http-adapter", false, "generate Laravel Go v0.2.0 opt-in HTTP adapter; no routes")
 	resourceHandlers := flag.Bool("resource-handlers", false, "output GET handlers with explicit Resource projection")
 	filterFields := flag.String("filter-fields", "", "comma-separated explicit filter allowlist; requires -resource-handlers")
+	sortFields := flag.String("sort-fields", "", "comma-separated explicit sort allowlist; requires -resource-handlers")
 	resourceFields := flag.String("resource-fields", "", "comma-separated explicit output allowlist")
 	writable := flag.String("write-fields", "", "comma-separated explicit allowlist for mutation service")
 	flag.Parse()
-	if *filterFields != "" && !*resourceHandlers {
-		fmt.Fprintln(os.Stderr, "-filter-fields requires -resource-handlers")
+	if (*filterFields != "" || *sortFields != "") && !*resourceHandlers {
+		fmt.Fprintln(os.Stderr, "-filter-fields and -sort-fields require -resource-handlers")
 		os.Exit(2)
 	}
 	var raw []byte
@@ -55,10 +56,14 @@ func main() {
 	} else if *resourceHandlers {
 		var code []byte
 		code, err = func() ([]byte, error) {
-			if *filterFields == "" {
-				return apigen.GenerateResourceHandlers(raw, apigen.Options{AppModule: *module}, strings.Split(*resourceFields, ","))
+			var filters, sorts []string
+			if *filterFields != "" {
+				filters = strings.Split(*filterFields, ",")
 			}
-			return apigen.GenerateResourceHandlers(raw, apigen.Options{AppModule: *module}, strings.Split(*resourceFields, ","), strings.Split(*filterFields, ",")...)
+			if *sortFields != "" {
+				sorts = strings.Split(*sortFields, ",")
+			}
+			return apigen.GenerateResourceHandlersWithSort(raw, apigen.Options{AppModule: *module}, strings.Split(*resourceFields, ","), filters, sorts)
 		}()
 		if err == nil {
 			_, err = os.Stdout.Write(code)

@@ -11,6 +11,11 @@ import (
 // explicitly allowlisted Resource fields, never the ORM model directly.
 // The destination must provide models.<Name> and resources.<Name>Resource.
 func GenerateResourceHandlers(data []byte, opts Options, fields []string, filterFields ...string) ([]byte, error) {
+	return GenerateResourceHandlersWithSort(data, opts, fields, filterFields, nil)
+}
+
+// GenerateResourceHandlersWithSort enables explicit safe sorting without changing legacy callers.
+func GenerateResourceHandlersWithSort(data []byte, opts Options, fields, filterFields, sortFields []string) ([]byte, error) {
 	t, _, err := parse(data)
 	if err != nil {
 		return nil, err
@@ -43,6 +48,15 @@ func GenerateResourceHandlers(data []byte, opts Options, fields []string, filter
 		}
 		filterSeen[f] = true
 		fmt.Fprintf(&filterCases, "case %q:\n if len(values)!=1 || values[0]==\"\" {return web.JSON(map[string]string{\"message\":\"invalid filter\"}).WithStatus(400)}\n query=query.Where(%q,\"=\",values[0])\n", "filter["+f+"]", f)
+	}
+	sortSeen := map[string]bool{}
+	var sortCases bytes.Buffer
+	for _, f := range sortFields {
+		if !identifier.MatchString(f) || !available[f] || sortSeen[f] || forbiddenResourceColumn(f) {
+			return nil, fmt.Errorf("invalid, duplicate or sensitive sort field %q", f)
+		}
+		sortSeen[f] = true
+		fmt.Fprintf(&sortCases, "case %q: query=query.OrderBy(%q)\ncase %q: query=query.OrderByDesc(%q)\n", f, f, "-"+f, f)
 	}
 	name := exported(singular(t.Name))
 	param := singular(t.Name)
@@ -88,6 +102,12 @@ func Index%s(r *web.Request) *web.Response {
     switch key {
     case "page","per_page":
       continue
+    case "sort":
+      if len(values)!=1 || values[0]=="" {return web.JSON(map[string]string{"message":"invalid sort"}).WithStatus(400)}
+      switch values[0] {
+%s
+      default: return web.JSON(map[string]string{"message":"invalid sort"}).WithStatus(400)
+      }
 %s
     default:
       return web.JSON(map[string]string{"message":"invalid filter"}).WithStatus(400)
@@ -104,7 +124,7 @@ func Show%s(r *web.Request) *web.Response {
  if err!=nil{return web.Fail(err)}
  return web.JSON(project%s(row))
 }
-`, opts.AppModule+"/models", opts.AppModule+"/resources", name, name, name, name, projection.String(), name, name, name, name, name, filterCases.String(), name, name, name, name, param, name)
+`, opts.AppModule+"/models", opts.AppModule+"/resources", name, name, name, name, projection.String(), name, name, name, name, name, sortCases.String(), filterCases.String(), name, name, name, name, param, name)
 	out, err := format.Source(b.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("format resource handlers: %w", err)
