@@ -52,7 +52,7 @@ func %sLaravelMutationResponse(result %sMutationResult) *web.Response {
  switch result.Status {
  case http.StatusCreated: return web.Created(map[string]string{"status":"created"})
  case http.StatusNoContent: return web.NoContent()
- case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity:
+ case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity:
   return web.JSON(map[string]string{"message":result.Error}).WithStatus(result.Status)
  default: return web.JSON(map[string]string{"message":"operation failed"}).WithStatus(http.StatusInternalServerError)
  }
