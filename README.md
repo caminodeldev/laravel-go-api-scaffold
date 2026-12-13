@@ -1,5 +1,31 @@
 # Laravel Go API Scaffold
 
+**Language:** **English** · [Español](README.es.md)
+
+## Install in an existing Laravel Go application
+
+This project supplies standalone code-generation CLIs and optional library-level integration; it does not automatically install Laravel Go routes, models, or commands. Tested with Go 1.27 and `go.laravel.com v0.2.0`.
+
+From a terminal, install the four CLI tools at the released version:
+
+```bash
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.0
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.0
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.0
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.0
+```
+
+The binaries are installed to `GOBIN`, if configured, or `$(go env GOPATH)/bin`. Add that directory to your `PATH`. These executables can generate files for your existing Laravel Go application without modifying its `go.mod`.
+
+For the optional Go library integration, run the following from the root of your Laravel Go project (where its `go.mod` lives):
+
+```bash
+go get github.com/caminodeldev/laravel-go-api-scaffold@v0.1.0
+```
+
+Import `github.com/caminodeldev/laravel-go-api-scaffold/scaffold`, then explicitly wire `scaffold.InspectCommand` and/or `scaffold.ModelCommand` into your application's command registration. **`go get` alone does not register CLI commands or API routes.** See the workflow below for schema inspection and code generation.
+
+
 Code generators for building PostgreSQL-backed APIs with [Laravel Go](https://go.laravel.com/). This repository provides standalone Go commands and a small Laravel Go command integration. It generates source code for review and integration into your application; it is **not** a running API server, authentication system, or complete application template.
 
 **Version:** initial `v0.1.0` release candidate. **Compatibility tested:** Go 1.27 and `go.laravel.com v0.2.0`.
