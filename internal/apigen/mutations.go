@@ -52,7 +52,9 @@ package mutations
 
 import (
  "context"
+ "bytes"
  "encoding/json"
+ "io"
  "errors"
  "fmt"
 )
@@ -79,8 +81,29 @@ var %sWritable = map[string]struct{}{
 var %sNullable = map[string]struct{}{
 %s}
 
+func rejectDuplicateJSONKeys(payload []byte) error {
+ dec := json.NewDecoder(bytes.NewReader(payload))
+ first, err := dec.Token()
+ if err != nil { return fmt.Errorf("invalid JSON object: %%w", err) }
+ if first != json.Delim('{') { return fmt.Errorf("JSON object required") }
+ seen := make(map[string]struct{})
+ for dec.More() {
+  token, err := dec.Token(); if err != nil { return fmt.Errorf("invalid JSON key: %%w", err) }
+  key, ok := token.(string); if !ok { return fmt.Errorf("invalid JSON key") }
+  if _, exists := seen[key]; exists { return fmt.Errorf("duplicate JSON key %%q", key) }
+  seen[key] = struct{}{}
+  var value json.RawMessage
+  if err := dec.Decode(&value); err != nil { return fmt.Errorf("invalid JSON value: %%w", err) }
+ }
+ if _, err := dec.Token(); err != nil { return fmt.Errorf("invalid JSON closing delimiter: %%w", err) }
+ var trailing json.RawMessage
+ if err := dec.Decode(&trailing); err != io.EOF { return fmt.Errorf("trailing or invalid JSON content") }
+ return nil
+}
+
 func validate%sPayload(payload []byte) (map[string]json.RawMessage, error) {
  if len(payload) == 0 { return nil, errors.New("empty JSON payload") }
+ if err := rejectDuplicateJSONKeys(payload); err != nil { return nil, err }
  var values map[string]json.RawMessage
  if err := json.Unmarshal(payload, &values); err != nil { return nil, fmt.Errorf("invalid JSON: %%w", err) }
  if len(values) == 0 { return nil, errors.New("empty object") }

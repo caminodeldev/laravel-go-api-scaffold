@@ -32,7 +32,9 @@ func GenerateValidatedMutationBridge(data []byte, appModule string, fields []str
 package mutations
 import (
  "context"
+ "bytes"
  "encoding/json"
+ "io"
  "fmt"
  "errors"
  %q
@@ -40,7 +42,28 @@ import (
 var ErrMalformedDTO = errors.New("malformed mutation DTO")
 var ErrInvalidDTO = errors.New("invalid mutation DTO")
 
+func rejectDuplicateBridgeJSONKeys(payload []byte) error {
+ dec := json.NewDecoder(bytes.NewReader(payload))
+ first, err := dec.Token()
+ if err != nil { return fmt.Errorf("invalid JSON object: %%w", err) }
+ if first != json.Delim('{') { return fmt.Errorf("JSON object required") }
+ seen := make(map[string]struct{})
+ for dec.More() {
+  token, err := dec.Token(); if err != nil { return fmt.Errorf("invalid JSON key: %%w", err) }
+  key, ok := token.(string); if !ok { return fmt.Errorf("invalid JSON key") }
+  if _, exists := seen[key]; exists { return fmt.Errorf("duplicate JSON key %%q", key) }
+  seen[key] = struct{}{}
+  var value json.RawMessage
+  if err := dec.Decode(&value); err != nil { return fmt.Errorf("invalid JSON value: %%w", err) }
+ }
+ if _, err := dec.Token(); err != nil { return fmt.Errorf("invalid JSON closing delimiter: %%w", err) }
+ var trailing json.RawMessage
+ if err := dec.Decode(&trailing); err != io.EOF { return fmt.Errorf("trailing or invalid JSON content") }
+ return nil
+}
+
 func validated%sValues(payload []byte, create bool) (map[string]json.RawMessage,error) {
+ if err:=rejectDuplicateBridgeJSONKeys(payload);err!=nil{return nil,fmt.Errorf("%%w: %%v",ErrMalformedDTO,err)}
  var in resources.%sInput
  if err:=json.Unmarshal(payload,&in);err!=nil{return nil,fmt.Errorf("%%w: %%v", ErrMalformedDTO, err)}
  var errs []resources.%sValidationError
