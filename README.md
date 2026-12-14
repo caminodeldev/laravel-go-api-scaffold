@@ -9,10 +9,10 @@ This project supplies standalone code-generation CLIs and optional library-level
 From a terminal, install the four CLI tools at the released version:
 
 ```bash
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.0
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.0
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.0
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.0
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.1
 ```
 
 The binaries are installed to `GOBIN`, if configured, or `$(go env GOPATH)/bin`. Add that directory to your `PATH`. These executables can generate files for your existing Laravel Go application without modifying its `go.mod`.
@@ -20,7 +20,7 @@ The binaries are installed to `GOBIN`, if configured, or `$(go env GOPATH)/bin`.
 For the optional Go library integration, run the following from the root of your Laravel Go project (where its `go.mod` lives):
 
 ```bash
-go get github.com/caminodeldev/laravel-go-api-scaffold@v0.1.0
+go get github.com/caminodeldev/laravel-go-api-scaffold@v0.1.1
 ```
 
 Import `github.com/caminodeldev/laravel-go-api-scaffold/scaffold`, then explicitly wire `scaffold.InspectCommand` and/or `scaffold.ModelCommand` into your application's command registration. **`go get` alone does not register CLI commands or API routes.** See the workflow below for schema inspection and code generation.
@@ -28,7 +28,7 @@ Import `github.com/caminodeldev/laravel-go-api-scaffold/scaffold`, then explicit
 
 Code generators for building PostgreSQL-backed APIs with [Laravel Go](https://go.laravel.com/). This repository provides standalone Go commands and a small Laravel Go command integration. It generates source code for review and integration into your application; it is **not** a running API server, authentication system, or complete application template.
 
-**Version:** initial `v0.1.0` release candidate. **Compatibility tested:** Go 1.27 and `go.laravel.com v0.2.0`.
+**Version:** initial `v0.1.1` release candidate. **Compatibility tested:** Go 1.27 and `go.laravel.com v0.2.0`.
 
 ## Requirements
 
@@ -120,3 +120,19 @@ The PostgreSQL inspector integration test is opt-in via `SIIP_RUN_PG_INSPECTOR_I
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Upcoming fix (local development, not released)
+
+The latest published version remains `v0.1.1` until an explicit release/tag.
+The **v0.1.2 candidate** separates read and write field policies, preserving the existing `deleted_at` exclusion.
+`scaffold-apigen --resource-fields` accepts PostgreSQL column names
+(e.g. `id,name,created_at,updated_at`) whereas `scaffold-dtogen --fields`
+requires exported Go struct field names (e.g. `ID,Name,CreatedAt,UpdatedAt`).
+Created/updated timestamps may appear in an explicitly allowlisted GET response; `deleted_at` remains hidden,
+but remain forbidden in generic writes. Passwords, secrets and tokens are never
+allowed in generated GET resources. No routes are automatically registered.
+
+For local unreleased changes, build CLIs from the checked-out repository
+(e.g. `go build -o /tmp/scaffold-apigen ./cmd/scaffold-apigen`) and run
+`go test -count=1 ./...`. Do **not** run `go install ...@v0.1.2` until that tag is published.

@@ -4,7 +4,7 @@
 
 Herramientas para inspeccionar esquemas PostgreSQL y generar código Go que puedes integrar en una aplicación existente de [Laravel Go](https://go.laravel.com/). Incluye cuatro ejecutables y un paquete de integración con comandos Laravel Go. **No** instala automáticamente rutas, modelos, autenticación ni una API completa.
 
-**Versión publicada:** `v0.1.0`. **Compatibilidad comprobada:** Go 1.27 y `go.laravel.com v0.2.0`.
+**Versión publicada:** `v0.1.1`. **Compatibilidad comprobada:** Go 1.27 y `go.laravel.com v0.2.0`.
 
 ## Requisitos
 
@@ -20,10 +20,10 @@ Abre una terminal en la **raíz de tu aplicación Laravel Go** (donde está su `
 ### Opción A — Instalar los generadores como ejecutables (recomendado para empezar)
 
 ```bash
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.0
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.0
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.0
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.0
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.1
 ```
 
 Go coloca los ejecutables en `$(go env GOPATH)/bin` (o `GOBIN`, si está definido). Añade ese directorio al `PATH` o invoca los binarios por su ruta. **Esta opción no modifica tu `go.mod` ni registra comandos dentro de Laravel Go.**
@@ -45,7 +45,7 @@ Si necesitas integrar los tipos `scaffold.InspectCommand` o `scaffold.ModelComma
 
 ```bash
 # Desde la raíz de tu aplicación Laravel Go
-go get github.com/caminodeldev/laravel-go-api-scaffold@v0.1.0
+go get github.com/caminodeldev/laravel-go-api-scaffold@v0.1.1
 ```
 
 Luego puedes importar:
@@ -84,7 +84,7 @@ Opciones útiles: `--schema-prefix`, `--catalog <ruta-json>` para metadatos adic
 scaffold-dtogen \
   --model-file user_model.go \
   --model User \
-  --fields id,email \
+  --fields ID,Email \
   --package resources > user_resource.go
 ```
 
@@ -110,7 +110,7 @@ El generador también dispone de modos opcionales y excluyentes: `--route-hint`,
 
 Revisa los archivos generados y adapta paquetes, imports y conexiones al proyecto de destino. Registra manualmente handlers y rutas; aplica la autenticación y autorización que corresponda; comprueba reglas de validación, transacciones, campos editables y migraciones. Los generadores imprimen código en salida estándar: **no despliegan, registran ni ejecutan automáticamente una API**.
 
-## Límites conocidos de v0.1.0
+## Límites conocidos de v0.1.1
 
 - Generación de mutaciones y adaptador HTTP de Laravel Go es opcional y requiere revisión antes de usarse con datos reales.
 - No se declara probado un flujo único HTTP → ORM → PostgreSQL de extremo a extremo dentro de la aplicación consumidora.
@@ -135,3 +135,18 @@ La prueba de integración del inspector PostgreSQL es **opt-in** (`SIIP_RUN_PG_I
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
+
+
+## Próxima corrección (desarrollo local; sin publicar)
+
+La versión publicada sigue siendo `v0.1.1` hasta crear un tag y publicarlo explícitamente.
+La corrección **candidata a v0.1.2** desacopla las reglas de lectura GET y escritura, manteniendo `deleted_at` excluido:
+`--resource-fields` utiliza nombres de columnas PostgreSQL (`id,name,created_at,updated_at`),
+mientras `scaffold-dtogen --fields` utiliza nombres Go exportados (`ID,Name,CreatedAt,UpdatedAt`).
+`created_at` y `updated_at` se pueden incluir en GET por allowlist explícita; `deleted_at` sigue excluido,
+pero continúan prohibidos en escrituras genéricas. Contraseñas, secretos y tokens
+se excluyen de las respuestas HTTP. No se crean rutas automáticamente.
+
+Para probar cambios locales **antes de publicar una versión**, compila los CLI en este repositorio
+con `go build -o /ruta/temporal/scaffold-apigen ./cmd/scaffold-apigen` y ejecuta
+`go test -count=1 ./...`; **no** uses `go install ...@v0.1.2` hasta que exista el tag remoto.

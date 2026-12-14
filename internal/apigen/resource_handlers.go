@@ -132,7 +132,8 @@ func Show%s(r *web.Request) *web.Response {
 	return out, nil
 }
 func forbiddenResourceColumn(col string) bool {
-	if forbiddenWriteColumn(col) {
+	// GET allows explicit managed timestamps, but deleted_at stays hidden.
+	if col == "deleted_at" {
 		return true
 	}
 	lower := strings.ToLower(col)
