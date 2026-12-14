@@ -19,11 +19,13 @@ Abre una terminal en la **raíz de tu aplicación Laravel Go** (donde está su `
 
 ### Opción A — Instalar los generadores como ejecutables (recomendado para empezar)
 
+> **Nota de versión:** Los comandos `go install ...@v0.1.2` que aparecen a continuación corresponden a la próxima publicación. Solo funcionarán cuando se cree y publique el tag `v0.1.2`. Hasta entonces, compila las CLI localmente; `v0.1.1` sigue siendo la última versión publicada.
+
 ```bash
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.1
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.1
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.1
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.2
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.2
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.2
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.2
 ```
 
 Go coloca los ejecutables en `$(go env GOPATH)/bin` (o `GOBIN`, si está definido). Añade ese directorio al `PATH` o invoca los binarios por su ruta. **Esta opción no modifica tu `go.mod` ni registra comandos dentro de Laravel Go.**

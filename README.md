@@ -8,11 +8,13 @@ This project supplies standalone code-generation CLIs and optional library-level
 
 From a terminal, install the four CLI tools at the released version:
 
+> **Release note:** The `go install ...@v0.1.2` commands below are for the next release. They will work only after `v0.1.2` is tagged and pushed. Until then, build the CLI locally from source; `v0.1.1` remains the latest published release.
+
 ```bash
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.1
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.1
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.1
-go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.1
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-inspect@v0.1.2
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-modelgen@v0.1.2
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-dtogen@v0.1.2
+go install github.com/caminodeldev/laravel-go-api-scaffold/cmd/scaffold-apigen@v0.1.2
 ```
 
 The binaries are installed to `GOBIN`, if configured, or `$(go env GOPATH)/bin`. Add that directory to your `PATH`. These executables can generate files for your existing Laravel Go application without modifying its `go.mod`.

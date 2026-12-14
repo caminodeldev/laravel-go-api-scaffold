@@ -22,3 +22,8 @@ scaffold-apigen --input users.json --app-module example.com/myapp --resource-han
 ```
 
 **Release gate / Publicación:** full QA and consuming-app integration review, then explicit decision on tag/push/release.
+
+## Installation references / Referencias de instalación
+- Both READMEs now show `go install ...@v0.1.2` **for the next release only**.
+- These commands are not usable until the tag is created and published.
+- Los README muestran `v0.1.2` como versión futura; no es una versión publicada.
