@@ -27,3 +27,7 @@ scaffold-apigen --input users.json --app-module example.com/myapp --resource-han
 - Both READMEs now show `go install ...@v0.1.2` **for the next release only**.
 - These commands are not usable until the tag is created and published.
 - Los README muestran `v0.1.2` como versión futura; no es una versión publicada.
+
+- Fix: accept single-segment Go application modules (for example `module app` / `--app-module app`) in API, ORM and Laravel adapters while retaining unsafe-path rejection.
+- Corrección: admitir módulos Go de un segmento (`module app` / `--app-module app`) sin relajar la validación de rutas inseguras.
+- Regression coverage: valid local modules and rejected traversal, whitespace, quotes and empty segments.

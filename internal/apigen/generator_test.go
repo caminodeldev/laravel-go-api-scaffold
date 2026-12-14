@@ -48,7 +48,7 @@ func TestRejectUnboundResources(t *testing.T) {
 	}
 }
 func TestRejectUnsafeApplicationModule(t *testing.T) {
-	for _, m := range []string{"", "../evil", "example.com/app\"", "example.com/../x", "app"} {
+	for _, m := range []string{"", "../evil", "example.com/app\"", "example.com/../x"} {
 		if _, err := Generate([]byte(good), Options{AppModule: m}); err == nil {
 			t.Fatalf("bad module accepted %q", m)
 		}

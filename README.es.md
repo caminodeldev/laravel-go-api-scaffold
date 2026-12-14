@@ -152,3 +152,7 @@ se excluyen de las respuestas HTTP. No se crean rutas automáticamente.
 Para probar cambios locales **antes de publicar una versión**, compila los CLI en este repositorio
 con `go build -o /ruta/temporal/scaffold-apigen ./cmd/scaffold-apigen` y ejecuta
 `go test -count=1 ./...`; **no** uses `go install ...@v0.1.2` hasta que exista el tag remoto.
+
+### Módulos Go locales (candidata v0.1.2)
+
+Se admite `--app-module app` cuando el proyecto declara `module app` en `go.mod`. Se aceptan módulos de un segmento, pero se siguen rechazando segmentos inseguros y recorridos de ruta. Este cambio corresponde a la futura `v0.1.2`; todavía no está disponible en el tag publicado `v0.1.1`.

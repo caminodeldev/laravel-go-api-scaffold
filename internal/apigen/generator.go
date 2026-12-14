@@ -74,7 +74,9 @@ func validModule(m string) bool {
 		return false
 	}
 	parts := strings.Split(m, "/")
-	if len(parts) < 2 {
+	// A local Go module such as "app" is valid for Laravel Go.
+	// Each segment is still validated below to reject traversal and unsafe paths.
+	if len(parts) == 0 {
 		return false
 	}
 	for _, p := range parts {

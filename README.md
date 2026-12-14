@@ -138,3 +138,7 @@ allowed in generated GET resources. No routes are automatically registered.
 For local unreleased changes, build CLIs from the checked-out repository
 (e.g. `go build -o /tmp/scaffold-apigen ./cmd/scaffold-apigen`) and run
 `go test -count=1 ./...`. Do **not** run `go install ...@v0.1.2` until that tag is published.
+
+### Local Go modules (v0.1.2 candidate)
+
+`--app-module app` is supported for projects with `module app` in `go.mod`. A single-segment Go module is accepted; unsafe segments and path traversal remain rejected. This behavior is included in the forthcoming `v0.1.2` release; it is not available in the published `v0.1.1` tag.
